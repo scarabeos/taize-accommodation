@@ -1,0 +1,32 @@
+LOKALNA BAZA KONTAKTÓW – WERSJA ZAKTUALIZOWANA
+
+Uruchomienie:
+1. Rozpakuj cały folder.
+2. Upewnij się, że masz zainstalowany Python 3.
+3. Kliknij dwukrotnie Uruchom.bat.
+4. Formularz otworzy się w przeglądarce.
+5. Aby zakończyć, zamknij okno terminala lub naciśnij Ctrl+C.
+
+Pola formularza:
+- Imię i nazwisko
+- Adres, ulica i numer
+- Kod pocztowy, miasto
+- Telefon, adres e-mail
+- Mogę przyjąć – minimum osób
+- Mogę przyjąć – maksimum osób
+- Mogę przyjąć na obiad wolontariuszy – 26 grudnia
+- Mogę przyjąć na obiad wolontariuszy – 1 stycznia (wpisz liczbę, np. 0, 2 lub 3)
+- Uwagi
+
+Plik bazy: kontakty.db (tworzy się automatycznie obok app.py).
+Aplikacja działa lokalnie i nie wymaga internetu ani dodatkowych pakietów.
+Eksport CSV można otworzyć w Excelu. Kopię bazy pobierzesz przyciskiem w aplikacji.
+
+Jeśli masz poprzednią wersję aplikacji, zachowaj jej plik kontakty.db.
+Nową wersję app.py uruchom w tym samym folderze – program doda nowe pola
+i spróbuje przenieść dotychczasowe imię/nazwisko oraz adres do nowych kolumn.
+Dla bezpieczeństwa zrób wcześniej kopię pliku kontakty.db.
+
+UWAGA: plik SQLite nie jest szyfrowany. Zabezpiecz komputer i folder.
+Przy gromadzeniu danych osobowych zadbaj o podstawę prawną, obowiązek
+informacyjny, ograniczenie dostępu i okres przechowywania zgodny z RODO.
