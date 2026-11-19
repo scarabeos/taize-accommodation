@@ -33,7 +33,7 @@ button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-we
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:18px}
 .stat{background:white;border:1px solid #e3e7ee;border-radius:14px;padding:16px 20px;box-shadow:0 3px 14px #172b4d0a}
 .stat-label{color:#667085;font-size:13px}.stat-value{display:block;color:#202938;font-size:25px;font-weight:700;margin-top:3px}
-.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.toolbar input{max-width:390px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.toolbar input{max-width:390px}.toolbar select{width:auto;min-width:160px;max-width:100%;border:1px solid #cfd5df;border-radius:8px;padding:10px 11px;font:inherit;background:white}
 .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:1050px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f4;font-size:13px;vertical-align:top}th{color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 tr.checked{background:#f0f9f4}
 .muted{color:#667085}.empty{text-align:center;padding:28px;color:#667085}.notice{font-size:12px;color:#667085;margin-top:12px;line-height:1.5}
@@ -69,6 +69,8 @@ tr.checked{background:#f0f9f4}
 </form></section>
 <section class="panel"><h2>Zapisane osoby</h2><div class="toolbar">
 <input id="search" placeholder="Szukaj po nazwisku, telefonie, e-mailu lub mieście…">
+<select id="filterGender" aria-label="Filtruj po płci"><option value="">Wszystkie płcie</option><option value="Mężczyźni">Mężczyźni</option><option value="Kobiety">Kobiety</option><option value="Nie zaznaczono">Nie zaznaczono</option></select>
+<select id="filterVolunteers" aria-label="Filtruj po przyjmowaniu wolontariuszy"><option value="">Wolontariusze: wszystkie</option><option value="Tak">Wolontariusze: Tak</option><option value="Nie">Wolontariusze: Nie</option><option value="__empty">Wolontariusze: nie określono</option></select>
 <a class="button secondary" href="/export.csv">Eksportuj CSV (Excel)</a><span class="muted" id="count"></span></div>
 <div class="tablewrap"><table><thead><tr>
 <th>Imię i nazwisko</th><th>Adres, ulica i numer</th><th>Kod</th><th>Miasto</th><th>Telefon</th><th>E-mail</th><th>Min.</th><th>Maks.</th><th>Wolontariusze 26.12</th><th>Obiad 1.01</th><th>Płeć</th><th>Uwagi</th><th>Sprawdzone</th><th>Akcje</th>
@@ -81,7 +83,7 @@ let people=[];
 async function request(url,opts={}){const r=await fetch(url,opts);if(!r.ok){let e={};try{e=await r.json()}catch{}throw Error(e.error||'Wystąpił błąd');}return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function loadStats(){const stats=await request('/api/stats');$('statPeople').textContent=stats.people;$('statAcceptMax').textContent=stats.accept_max;$('statVolunteerPeople').textContent=stats.volunteer_people;}
-async function load(){try{const [loadedPeople]=await Promise.all([request('/api/people?q='+encodeURIComponent($('search').value)),loadStats()]);people=loadedPeople;render();}catch(e){alert(e.message)}}
+async function load(){try{const params=new URLSearchParams({q:$('search').value,gender:$('filterGender').value,volunteers:$('filterVolunteers').value});const [loadedPeople]=await Promise.all([request('/api/people?'+params),loadStats()]);people=loadedPeople;render();}catch(e){alert(e.message)}}
 function render(){
  $('count').textContent=people.length+' rekordów';$('empty').hidden=people.length!==0;
  $('rows').innerHTML=people.map(p=>`<tr class="${p.checked?'checked':''}">
@@ -102,7 +104,7 @@ async function setChecked(id,checked){try{await request('/api/people/'+id+'/chec
 function resetForm(){$('personForm').reset();$('id').value='';$('formTitle').textContent='Dodaj osobę / gospodarstwo';$('cancel').hidden=true;}
 $('cancel').onclick=resetForm;
 async function deletePerson(id){if(!confirm('Czy na pewno usunąć ten rekord?'))return;try{await request('/api/people/'+id,{method:'DELETE'});await load();}catch(e){alert(e.message)}}
-let timer;$('search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(load,180)});load();
+let timer;$('search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(load,180)});$('filterGender').addEventListener('change',load);$('filterVolunteers').addEventListener('change',load);load();
 </script></body></html>"""
 
 def connect():
@@ -159,13 +161,24 @@ class Handler(BaseHTTPRequestHandler):
         path=urlparse(self.path)
         if path.path=="/":return self.send_bytes(HTML.encode("utf-8"),"text/html; charset=utf-8")
         if path.path=="/api/people":
-            q=parse_qs(path.query).get("q",[""])[0].strip();c=connect()
+            params=parse_qs(path.query);q=params.get("q",[""])[0].strip()
+            gender=params.get("gender",[""])[0]
+            volunteers=params.get("volunteers",[""])[0]
+            c=connect()
             try:
+                conditions=[];values=[]
                 if q:
                     like="%"+q+"%"; cols=["full_name","address","postal_code","city","phone","email","notes"]
-                    where=" OR ".join(k+" LIKE ?" for k in cols)
-                    rows=c.execute("SELECT * FROM people WHERE "+where+" ORDER BY full_name",tuple(like for _ in cols)).fetchall()
-                else:rows=c.execute("SELECT * FROM people ORDER BY full_name").fetchall()
+                    conditions.append("("+" OR ".join(k+" LIKE ?" for k in cols)+")")
+                    values.extend(like for _ in cols)
+                if gender in GENDER_OPTIONS:
+                    conditions.append("gender=?");values.append(gender)
+                if volunteers in ("Tak","Nie"):
+                    conditions.append("lunch_dec_26=?");values.append(volunteers)
+                elif volunteers=="__empty":
+                    conditions.append("(lunch_dec_26 IS NULL OR trim(lunch_dec_26)='')")
+                where=" WHERE "+" AND ".join(conditions) if conditions else ""
+                rows=c.execute("SELECT * FROM people"+where+" ORDER BY full_name",values).fetchall()
                 return self.json([dict(r) for r in rows])
             finally:c.close()
         if path.path=="/api/stats":
