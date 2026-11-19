@@ -3,7 +3,8 @@ LOKALNA BAZA KONTAKTÓW – WERSJA ZAKTUALIZOWANA
 Uruchomienie:
 1. Rozpakuj cały folder.
 2. Upewnij się, że masz zainstalowany Python 3.
-3. Kliknij dwukrotnie Uruchom.bat.
+3. W systemie Windows kliknij dwukrotnie Uruchom.bat.
+   W systemie Linux uruchom w terminalu `./Uruchom.sh`.
 4. Formularz otworzy się w przeglądarce.
 5. Aby zakończyć, zamknij okno terminala lub naciśnij Ctrl+C.
 

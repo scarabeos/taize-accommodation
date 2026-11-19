@@ -14,7 +14,7 @@ FIELDS = ["full_name","address","postal_code","city","phone","email",
 
 HTML = r"""<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lokalna baza kontaktów</title>
+<title>Taize baza kontaktów</title>
 <style>
 :root{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#202938;background:#f3f5f8}
 *{box-sizing:border-box}body{margin:0}.wrap{max-width:1180px;margin:34px auto;padding:0 18px}
@@ -34,7 +34,7 @@ button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-we
 #status{margin-left:4px;color:#167647;font-size:13px}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{margin:20px auto}h1{font-size:23px}}
 </style></head><body><main class="wrap">
-<header><div><h1>Lokalna baza kontaktów</h1><div class="sub">Dane zapisywane w pliku SQLite na tym komputerze</div></div>
+<header><div><h1>Taize baza kontaktów</h1><div class="sub">Dane zapisywane w pliku SQLite na tym komputerze</div></div>
 <a class="button secondary" href="/backup">Pobierz kopię bazy</a></header>
 <section class="panel"><h2 id="formTitle">Dodaj osobę / gospodarstwo</h2>
 <form id="personForm"><input type="hidden" id="id">
