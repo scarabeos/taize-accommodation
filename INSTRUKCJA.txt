@@ -10,6 +10,7 @@ Uruchomienie:
 
 Pola formularza:
 - Imię i nazwisko
+- Płeć: Mężczyźni, Kobiety lub Nie zaznaczono
 - Adres, ulica i numer
 - Kod pocztowy, miasto
 - Telefon, adres e-mail

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+    #!/usr/bin/env python3
 # Lokalna baza kontaktow: Python + SQLite, bez zewnetrznych bibliotek.
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -9,21 +9,23 @@ HERE = Path(__file__).resolve().parent
 DB = HERE / "kontakty.db"
 HOST, PORT = "127.0.0.1", 8765
 
-FIELDS = ["full_name","address","postal_code","city","phone","email",
+FIELDS = ["full_name","gender","address","postal_code","city","phone","email",
           "accept_min","accept_max","lunch_dec_26","lunch_jan_1","notes"]
+GENDER_OPTIONS = ("Mężczyźni", "Kobiety", "Nie zaznaczono")
 
 HTML = r"""<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Taize baza kontaktów</title>
 <style>
 :root{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#202938;background:#f3f5f8}
-*{box-sizing:border-box}body{margin:0}.wrap{max-width:1180px;margin:34px auto;padding:0 18px}
+*{box-sizing:border-box}body{margin:0;overflow-x:hidden}.wrap{width:80%;max-width:none;margin:24px auto;padding:0 24px}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 h1{font-size:27px;margin:0}.sub{color:#667085;margin-top:5px}
 .panel{background:white;border:1px solid #e3e7ee;border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:0 3px 14px #172b4d0a}
 h2{font-size:18px;margin:0 0 16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 label{display:block;font-size:13px;font-weight:650;margin-bottom:6px;color:#344054}
 input,textarea{width:100%;border:1px solid #cfd5df;border-radius:8px;padding:10px 11px;font:inherit;background:white}
+input[type=checkbox]{width:auto;margin:2px 0;accent-color:#2457d6}
 textarea{min-height:72px;resize:vertical}.full{grid-column:1/-1}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
 button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}
@@ -33,9 +35,10 @@ button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-we
 .stat-label{color:#667085;font-size:13px}.stat-value{display:block;color:#202938;font-size:25px;font-weight:700;margin-top:3px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.toolbar input{max-width:390px}
 .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:1050px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f4;font-size:13px;vertical-align:top}th{color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+tr.checked{background:#f0f9f4}
 .muted{color:#667085}.empty{text-align:center;padding:28px;color:#667085}.notice{font-size:12px;color:#667085;margin-top:12px;line-height:1.5}
 #status{margin-left:4px;color:#167647;font-size:13px}
-@media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{margin:20px auto}h1{font-size:23px}}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{width:90%;margin:20px auto;padding:0 12px}h1{font-size:23px}}
 @media(max-width:500px){.stats{grid-template-columns:1fr}}
 </style></head><body><main class="wrap">
 <header><div><h1>Taize baza kontaktów</h1><div class="sub">Dane zapisywane w pliku SQLite na tym komputerze</div></div>
@@ -57,6 +60,7 @@ button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-we
 <div><label for="accept_max">Mogę przyjąć – maksimum osób</label><input id="accept_max" type="number" min="0" step="1" placeholder="np. 4"></div>
 <div><label for="lunch_dec_26">Mogę przyjąć wolontariuszy od 26 grudnia</label><select id="lunch_dec_26"><option value="">Nie określono</option><option value="Tak">Tak</option><option value="Nie">Nie</option></select></div>
 <div><label for="lunch_jan_1">Mogę przyjąć na obiad 1 stycznia</label><input id="lunch_jan_1" type="number" min="0" step="1" placeholder="np. 0, 2 lub 3"></div>
+<div><label for="gender">Płeć</label><select id="gender"><option value="Nie zaznaczono">Nie zaznaczono</option><option value="Mężczyźni">Mężczyźni</option><option value="Kobiety">Kobiety</option></select></div>
 <div class="full"><label for="notes">Uwagi</label><textarea id="notes" maxlength="3000"></textarea></div>
 </div><div class="actions"><button class="primary" type="submit">Zapisz</button><button class="secondary" type="button" id="cancel" hidden>Anuluj edycję</button><span id="status"></span></div>
 <div class="notice">* Pole wymagane. Wprowadzaj wyłącznie dane, które masz prawo gromadzić.</div>
@@ -65,12 +69,12 @@ button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-we
 <input id="search" placeholder="Szukaj po nazwisku, telefonie, e-mailu lub mieście…">
 <a class="button secondary" href="/export.csv">Eksportuj CSV (Excel)</a><span class="muted" id="count"></span></div>
 <div class="tablewrap"><table><thead><tr>
-<th>Imię i nazwisko</th><th>Adres, ulica i numer</th><th>Kod</th><th>Miasto</th><th>Telefon</th><th>E-mail</th><th>Min.</th><th>Maks.</th><th>Obiad 26.12</th><th>Obiad 1.01</th><th>Uwagi</th><th>Akcje</th>
+<th>Imię i nazwisko</th><th>Płeć</th><th>Adres, ulica i numer</th><th>Kod</th><th>Miasto</th><th>Telefon</th><th>E-mail</th><th>Min.</th><th>Maks.</th><th>Wolontariusze 26.12</th><th>Obiad 1.01</th><th>Uwagi</th><th>Sprawdzone</th><th>Akcje</th>
 </tr></thead><tbody id="rows"></tbody></table></div><div class="empty" id="empty" hidden>Brak zapisanych osób.</div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const fields=['full_name','address','postal_code','city','phone','email','accept_min','accept_max','lunch_dec_26','lunch_jan_1','notes'];
+const fields=['full_name','gender','address','postal_code','city','phone','email','accept_min','accept_max','lunch_dec_26','lunch_jan_1','notes'];
 let people=[];
 async function request(url,opts={}){const r=await fetch(url,opts);if(!r.ok){let e={};try{e=await r.json()}catch{}throw Error(e.error||'Wystąpił błąd');}return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -78,10 +82,11 @@ async function loadStats(){const stats=await request('/api/stats');$('statPeople
 async function load(){try{const [loadedPeople]=await Promise.all([request('/api/people?q='+encodeURIComponent($('search').value)),loadStats()]);people=loadedPeople;render();}catch(e){alert(e.message)}}
 function render(){
  $('count').textContent=people.length+' rekordów';$('empty').hidden=people.length!==0;
- $('rows').innerHTML=people.map(p=>`<tr>
- <td><strong>${esc(p.full_name)}</strong></td><td>${esc(p.address)}</td><td>${esc(p.postal_code)}</td><td>${esc(p.city)}</td>
+ $('rows').innerHTML=people.map(p=>`<tr class="${p.checked?'checked':''}">
+ <td><strong>${esc(p.full_name)}</strong></td><td>${esc(p.gender)}</td><td>${esc(p.address)}</td><td>${esc(p.postal_code)}</td><td>${esc(p.city)}</td>
  <td>${esc(p.phone)}</td><td>${esc(p.email)}</td><td>${esc(p.accept_min)}</td><td>${esc(p.accept_max)}</td>
  <td>${esc(p.lunch_dec_26)}</td><td>${esc(p.lunch_jan_1)}</td><td>${esc(p.notes)}</td>
+ <td><input type="checkbox" aria-label="Oznacz ${esc(p.full_name)} jako sprawdzone" ${p.checked?'checked':''} onchange="setChecked(${p.id},this.checked)"></td>
  <td><button class="secondary small" onclick="editPerson(${p.id})">Edytuj</button> <button class="danger small" onclick="deletePerson(${p.id})">Usuń</button></td></tr>`).join('');
 }
 $('personForm').addEventListener('submit',async e=>{
@@ -91,6 +96,7 @@ $('personForm').addEventListener('submit',async e=>{
  }catch(err){alert(err.message)}
 });
 function editPerson(id){const p=people.find(x=>x.id===id);if(!p)return;$('id').value=id;fields.forEach(f=>$(f).value=p[f]??'');$('formTitle').textContent='Edytuj wpis';$('cancel').hidden=false;window.scrollTo({top:0,behavior:'smooth'});}
+async function setChecked(id,checked){try{await request('/api/people/'+id+'/checked',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({checked})});const p=people.find(x=>x.id===id);if(p)p.checked=checked;render();}catch(e){alert(e.message);await load();}}
 function resetForm(){$('personForm').reset();$('id').value='';$('formTitle').textContent='Dodaj osobę / gospodarstwo';$('cancel').hidden=true;}
 $('cancel').onclick=resetForm;
 async function deletePerson(id){if(!confirm('Czy na pewno usunąć ten rekord?'))return;try{await request('/api/people/'+id,{method:'DELETE'});await load();}catch(e){alert(e.message)}}
@@ -106,13 +112,18 @@ def connect():
         postal_code TEXT DEFAULT '', city TEXT DEFAULT '', phone TEXT DEFAULT '',
         email TEXT DEFAULT '', accept_min TEXT DEFAULT '', accept_max TEXT DEFAULT '',
         lunch_dec_26 TEXT DEFAULT '', lunch_jan_1 TEXT DEFAULT '', lunch_jan_1_count TEXT DEFAULT '',
+        gender TEXT NOT NULL DEFAULT 'Nie zaznaczono', checked INTEGER NOT NULL DEFAULT 0,
         notes TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )""")
     # Upgrade an older database without deleting its existing records.
     existing = {r[1] for r in c.execute("PRAGMA table_info(people)")}
-    for name, typ in [(f,"TEXT DEFAULT ''") for f in FIELDS]:
+    if "checked" not in existing:
+        c.execute("ALTER TABLE people ADD COLUMN checked INTEGER NOT NULL DEFAULT 0")
+    existing = {r[1] for r in c.execute("PRAGMA table_info(people)")}
+    for name in FIELDS:
         if name not in existing:
-            c.execute(f"ALTER TABLE people ADD COLUMN {name} {typ}")
+            default = "'Nie zaznaczono'" if name == "gender" else "''"
+            c.execute(f"ALTER TABLE people ADD COLUMN {name} TEXT NOT NULL DEFAULT {default}")
     existing = {r[1] for r in c.execute("PRAGMA table_info(people)")}
     if "first_name" in existing and "last_name" in existing:
         c.execute("""UPDATE people SET full_name=TRIM(COALESCE(first_name,'') || ' ' || COALESCE(last_name,''))
@@ -165,12 +176,12 @@ class Handler(BaseHTTPRequestHandler):
             finally:c.close()
         if path.path=="/export.csv":
             c=connect()
-            try:rows=c.execute("SELECT "+",".join(FIELDS)+",created_at FROM people ORDER BY full_name").fetchall()
+            try:rows=c.execute("SELECT "+",".join(FIELDS)+",checked,created_at FROM people ORDER BY full_name").fetchall()
             finally:c.close()
             out=io.StringIO(newline="");w=csv.writer(out,delimiter=";")
-            w.writerow(["Imię i nazwisko","Adres, ulica i numer","Kod pocztowy","Miasto","Telefon","Adres e-mail",
+            w.writerow(["Imię i nazwisko","Płeć","Adres, ulica i numer","Kod pocztowy","Miasto","Telefon","Adres e-mail",
                         "Mogę przyjąć – min","Mogę przyjąć – max","Mogę przyjąć wolontariuszy od 26 grudnia",
-                        "Mogę przyjąć na obiad 1 stycznia","Uwagi","Data dodania"])
+                        "Mogę przyjąć na obiad 1 stycznia","Uwagi","Sprawdzone","Data dodania"])
             for r in rows:w.writerow(list(r))
             return self.send_bytes(("\\ufeff"+out.getvalue()).encode("utf-8"),"text/csv; charset=utf-8",
                 extra={"Content-Disposition":'attachment; filename="kontakty.csv"'})
@@ -185,9 +196,19 @@ class Handler(BaseHTTPRequestHandler):
         lunch_jan_1=str(d.get("lunch_jan_1","")).strip()
         if lunch_jan_1 and (not lunch_jan_1.isdigit() or int(lunch_jan_1)<0):
             return self.json({"error":"Podaj liczbę obiadów na 1 stycznia: 0 lub większą liczbę całkowitą."},400)
-        vals=[name]+[str(d.get(k,"")).strip() for k in FIELDS[1:]]
+        gender=str(d.get("gender","Nie zaznaczono")).strip() or "Nie zaznaczono"
+        if gender not in GENDER_OPTIONS:
+            return self.json({"error":"Nieprawidłowa wartość pola Płeć."},400)
+        vals=[name,gender]+[str(d.get(k,"")).strip() for k in FIELDS[2:]]
         c=connect()
         try:
+            duplicate_query = "SELECT id FROM people WHERE lower(trim(full_name))=lower(?)"
+            duplicate_params = [name]
+            if ident is not None:
+                duplicate_query += " AND id<>?"
+                duplicate_params.append(ident)
+            if c.execute(duplicate_query+" LIMIT 1", duplicate_params).fetchone():
+                return self.json({"error":f"Osoba „{name}” już istnieje w bazie."},409)
             if ident is None:
                 cur=c.execute("INSERT INTO people ("+",".join(FIELDS)+") VALUES ("+",".join("?" for _ in FIELDS)+")",vals)
                 c.commit();return self.json({"id":cur.lastrowid},201)
@@ -204,6 +225,20 @@ class Handler(BaseHTTPRequestHandler):
             prefix="/api/people/";path=urlparse(self.path).path
             if not path.startswith(prefix):return self.json({"error":"Nie znaleziono."},404)
             return self.save(int(path[len(prefix):]))
+        except Exception as e:return self.json({"error":str(e)},400)
+    def do_PATCH(self):
+        try:
+            prefix="/api/people/";suffix="/checked";path=urlparse(self.path).path
+            if not path.startswith(prefix) or not path.endswith(suffix):return self.json({"error":"Nie znaleziono."},404)
+            ident=int(path[len(prefix):-len(suffix)])
+            checked=self.body().get("checked")
+            if not isinstance(checked,bool):return self.json({"error":"Nieprawidłowa wartość pola sprawdzenia."},400)
+            c=connect()
+            try:
+                cur=c.execute("UPDATE people SET checked=? WHERE id=?",(int(checked),ident));c.commit()
+                if not cur.rowcount:return self.json({"error":"Nie znaleziono rekordu."},404)
+                return self.json({"ok":True})
+            finally:c.close()
         except Exception as e:return self.json({"error":str(e)},400)
     def do_DELETE(self):
         try:
