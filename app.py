@@ -28,14 +28,22 @@ textarea{min-height:72px;resize:vertical}.full{grid-column:1/-1}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
 button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}
 .primary{background:#2457d6;color:white}.secondary{background:#edf1f7;color:#263244}.danger{background:#fff0f0;color:#b42318}.small{padding:6px 9px;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-bottom:18px}
+.stat{background:white;border:1px solid #e3e7ee;border-radius:14px;padding:16px 20px;box-shadow:0 3px 14px #172b4d0a}
+.stat-label{color:#667085;font-size:13px}.stat-value{display:block;color:#202938;font-size:25px;font-weight:700;margin-top:3px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.toolbar input{max-width:390px}
 .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:1050px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f4;font-size:13px;vertical-align:top}th{color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 .muted{color:#667085}.empty{text-align:center;padding:28px;color:#667085}.notice{font-size:12px;color:#667085;margin-top:12px;line-height:1.5}
 #status{margin-left:4px;color:#167647;font-size:13px}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{margin:20px auto}h1{font-size:23px}}
+@media(max-width:500px){.stats{grid-template-columns:1fr}}
 </style></head><body><main class="wrap">
 <header><div><h1>Taize baza kontaktów</h1><div class="sub">Dane zapisywane w pliku SQLite na tym komputerze</div></div>
 <a class="button secondary" href="/backup">Pobierz kopię bazy</a></header>
+<section class="stats" aria-label="Statystyki">
+<div class="stat"><span class="stat-label">Liczba zapisanych osób / gospodarstw</span><strong class="stat-value" id="statPeople">0</strong></div>
+<div class="stat"><span class="stat-label">Suma maksymalnej liczby przyjmowanych osób</span><strong class="stat-value" id="statAcceptMax">0</strong></div>
+</section>
 <section class="panel"><h2 id="formTitle">Dodaj osobę / gospodarstwo</h2>
 <form id="personForm"><input type="hidden" id="id">
 <div class="grid">
@@ -47,8 +55,8 @@ button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-we
 <div><label for="email">Adres e-mail</label><input id="email" type="email" maxlength="150"></div>
 <div><label for="accept_min">Mogę przyjąć – minimum osób</label><input id="accept_min" type="number" min="0" step="1" placeholder="np. 1"></div>
 <div><label for="accept_max">Mogę przyjąć – maksimum osób</label><input id="accept_max" type="number" min="0" step="1" placeholder="np. 4"></div>
-<div><label for="lunch_dec_26">Mogę przyjąć na obiad wolontariuszy – 26 grudnia</label><select id="lunch_dec_26"><option value="">Nie określono</option><option value="Tak">Tak</option><option value="Nie">Nie</option></select></div>
-<div><label for="lunch_jan_1">Mogę przyjąć na obiad wolontariuszy – 1 stycznia</label><input id="lunch_jan_1" type="number" min="0" step="1" placeholder="np. 0, 2 lub 3"></div>
+<div><label for="lunch_dec_26">Mogę przyjąć wolontariuszy od 26 grudnia</label><select id="lunch_dec_26"><option value="">Nie określono</option><option value="Tak">Tak</option><option value="Nie">Nie</option></select></div>
+<div><label for="lunch_jan_1">Mogę przyjąć na obiad 1 stycznia</label><input id="lunch_jan_1" type="number" min="0" step="1" placeholder="np. 0, 2 lub 3"></div>
 <div class="full"><label for="notes">Uwagi</label><textarea id="notes" maxlength="3000"></textarea></div>
 </div><div class="actions"><button class="primary" type="submit">Zapisz</button><button class="secondary" type="button" id="cancel" hidden>Anuluj edycję</button><span id="status"></span></div>
 <div class="notice">* Pole wymagane. Wprowadzaj wyłącznie dane, które masz prawo gromadzić.</div>
@@ -66,7 +74,8 @@ const fields=['full_name','address','postal_code','city','phone','email','accept
 let people=[];
 async function request(url,opts={}){const r=await fetch(url,opts);if(!r.ok){let e={};try{e=await r.json()}catch{}throw Error(e.error||'Wystąpił błąd');}return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function load(){try{people=await request('/api/people?q='+encodeURIComponent($('search').value));render();}catch(e){alert(e.message)}}
+async function loadStats(){const stats=await request('/api/stats');$('statPeople').textContent=stats.people;$('statAcceptMax').textContent=stats.accept_max;}
+async function load(){try{const [loadedPeople]=await Promise.all([request('/api/people?q='+encodeURIComponent($('search').value)),loadStats()]);people=loadedPeople;render();}catch(e){alert(e.message)}}
 function render(){
  $('count').textContent=people.length+' rekordów';$('empty').hidden=people.length!==0;
  $('rows').innerHTML=people.map(p=>`<tr>
@@ -146,14 +155,22 @@ class Handler(BaseHTTPRequestHandler):
                 else:rows=c.execute("SELECT * FROM people ORDER BY full_name").fetchall()
                 return self.json([dict(r) for r in rows])
             finally:c.close()
+        if path.path=="/api/stats":
+            c=connect()
+            try:
+                rows=c.execute("SELECT accept_max FROM people").fetchall()
+                accept_max=sum(int(row["accept_max"]) for row in rows
+                               if str(row["accept_max"] or "").strip().isdigit())
+                return self.json({"people":len(rows),"accept_max":accept_max})
+            finally:c.close()
         if path.path=="/export.csv":
             c=connect()
             try:rows=c.execute("SELECT "+",".join(FIELDS)+",created_at FROM people ORDER BY full_name").fetchall()
             finally:c.close()
             out=io.StringIO(newline="");w=csv.writer(out,delimiter=";")
             w.writerow(["Imię i nazwisko","Adres, ulica i numer","Kod pocztowy","Miasto","Telefon","Adres e-mail",
-                        "Mogę przyjąć – min","Mogę przyjąć – max","Obiad wolontariuszy 26 grudnia",
-                        "Obiad wolontariuszy 1 stycznia","Uwagi","Data dodania"])
+                        "Mogę przyjąć – min","Mogę przyjąć – max","Mogę przyjąć wolontariuszy od 26 grudnia",
+                        "Mogę przyjąć na obiad 1 stycznia","Uwagi","Data dodania"])
             for r in rows:w.writerow(list(r))
             return self.send_bytes(("\\ufeff"+out.getvalue()).encode("utf-8"),"text/csv; charset=utf-8",
                 extra={"Content-Disposition":'attachment; filename="kontakty.csv"'})
