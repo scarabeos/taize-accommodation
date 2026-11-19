@@ -30,7 +30,7 @@ textarea{min-height:72px;resize:vertical}.full{grid-column:1/-1}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
 button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}
 .primary{background:#2457d6;color:white}.secondary{background:#edf1f7;color:#263244}.danger{background:#fff0f0;color:#b42318}.small{padding:6px 9px;font-size:13px}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:18px}
 .stat{background:white;border:1px solid #e3e7ee;border-radius:14px;padding:16px 20px;box-shadow:0 3px 14px #172b4d0a}
 .stat-label{color:#667085;font-size:13px}.stat-value{display:block;color:#202938;font-size:25px;font-weight:700;margin-top:3px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.toolbar input{max-width:390px}
@@ -39,6 +39,7 @@ tr.checked{background:#f0f9f4}
 .muted{color:#667085}.empty{text-align:center;padding:28px;color:#667085}.notice{font-size:12px;color:#667085;margin-top:12px;line-height:1.5}
 #status{margin-left:4px;color:#167647;font-size:13px}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{width:90%;margin:20px auto;padding:0 12px}h1{font-size:23px}}
+@media(max-width:650px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.stats{grid-template-columns:1fr}}
 </style></head><body><main class="wrap">
 <header><div><h1>Taize baza kontaktów</h1><div class="sub">Dane zapisywane w pliku SQLite na tym komputerze</div></div>
@@ -46,6 +47,7 @@ tr.checked{background:#f0f9f4}
 <section class="stats" aria-label="Statystyki">
 <div class="stat"><span class="stat-label">Liczba zapisanych osób / gospodarstw</span><strong class="stat-value" id="statPeople">0</strong></div>
 <div class="stat"><span class="stat-label">Suma maksymalnej liczby przyjmowanych osób</span><strong class="stat-value" id="statAcceptMax">0</strong></div>
+<div class="stat"><span class="stat-label">Liczba osób przyjmowanych przez gospodarstwa przyjmujące wolontariuszy 26.12</span><strong class="stat-value" id="statVolunteerPeople">0</strong></div>
 </section>
 <section class="panel"><h2 id="formTitle">Dodaj osobę / gospodarstwo</h2>
 <form id="personForm"><input type="hidden" id="id">
@@ -69,7 +71,7 @@ tr.checked{background:#f0f9f4}
 <input id="search" placeholder="Szukaj po nazwisku, telefonie, e-mailu lub mieście…">
 <a class="button secondary" href="/export.csv">Eksportuj CSV (Excel)</a><span class="muted" id="count"></span></div>
 <div class="tablewrap"><table><thead><tr>
-<th>Imię i nazwisko</th><th>Płeć</th><th>Adres, ulica i numer</th><th>Kod</th><th>Miasto</th><th>Telefon</th><th>E-mail</th><th>Min.</th><th>Maks.</th><th>Wolontariusze 26.12</th><th>Obiad 1.01</th><th>Uwagi</th><th>Sprawdzone</th><th>Akcje</th>
+<th>Imię i nazwisko</th><th>Adres, ulica i numer</th><th>Kod</th><th>Miasto</th><th>Telefon</th><th>E-mail</th><th>Min.</th><th>Maks.</th><th>Wolontariusze 26.12</th><th>Obiad 1.01</th><th>Płeć</th><th>Uwagi</th><th>Sprawdzone</th><th>Akcje</th>
 </tr></thead><tbody id="rows"></tbody></table></div><div class="empty" id="empty" hidden>Brak zapisanych osób.</div></section>
 </main>
 <script>
@@ -78,14 +80,14 @@ const fields=['full_name','gender','address','postal_code','city','phone','email
 let people=[];
 async function request(url,opts={}){const r=await fetch(url,opts);if(!r.ok){let e={};try{e=await r.json()}catch{}throw Error(e.error||'Wystąpił błąd');}return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function loadStats(){const stats=await request('/api/stats');$('statPeople').textContent=stats.people;$('statAcceptMax').textContent=stats.accept_max;}
+async function loadStats(){const stats=await request('/api/stats');$('statPeople').textContent=stats.people;$('statAcceptMax').textContent=stats.accept_max;$('statVolunteerPeople').textContent=stats.volunteer_people;}
 async function load(){try{const [loadedPeople]=await Promise.all([request('/api/people?q='+encodeURIComponent($('search').value)),loadStats()]);people=loadedPeople;render();}catch(e){alert(e.message)}}
 function render(){
  $('count').textContent=people.length+' rekordów';$('empty').hidden=people.length!==0;
  $('rows').innerHTML=people.map(p=>`<tr class="${p.checked?'checked':''}">
- <td><strong>${esc(p.full_name)}</strong></td><td>${esc(p.gender)}</td><td>${esc(p.address)}</td><td>${esc(p.postal_code)}</td><td>${esc(p.city)}</td>
+ <td><strong>${esc(p.full_name)}</strong></td><td>${esc(p.address)}</td><td>${esc(p.postal_code)}</td><td>${esc(p.city)}</td>
  <td>${esc(p.phone)}</td><td>${esc(p.email)}</td><td>${esc(p.accept_min)}</td><td>${esc(p.accept_max)}</td>
- <td>${esc(p.lunch_dec_26)}</td><td>${esc(p.lunch_jan_1)}</td><td>${esc(p.notes)}</td>
+ <td>${esc(p.lunch_dec_26)}</td><td>${esc(p.lunch_jan_1)}</td><td>${esc(p.gender)}</td><td>${esc(p.notes)}</td>
  <td><input type="checkbox" aria-label="Oznacz ${esc(p.full_name)} jako sprawdzone" ${p.checked?'checked':''} onchange="setChecked(${p.id},this.checked)"></td>
  <td><button class="secondary small" onclick="editPerson(${p.id})">Edytuj</button> <button class="danger small" onclick="deletePerson(${p.id})">Usuń</button></td></tr>`).join('');
 }
@@ -169,10 +171,14 @@ class Handler(BaseHTTPRequestHandler):
         if path.path=="/api/stats":
             c=connect()
             try:
-                rows=c.execute("SELECT accept_max FROM people").fetchall()
+                rows=c.execute("SELECT accept_max,lunch_dec_26 FROM people").fetchall()
                 accept_max=sum(int(row["accept_max"]) for row in rows
                                if str(row["accept_max"] or "").strip().isdigit())
-                return self.json({"people":len(rows),"accept_max":accept_max})
+                volunteer_people=sum(int(row["accept_max"]) for row in rows
+                                     if row["lunch_dec_26"]=="Tak"
+                                     and str(row["accept_max"] or "").strip().isdigit())
+                return self.json({"people":len(rows),"accept_max":accept_max,
+                                  "volunteer_people":volunteer_people})
             finally:c.close()
         if path.path=="/export.csv":
             c=connect()
