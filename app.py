@@ -60,7 +60,7 @@ tr.checked{background:#f0f9f4}
 <div><label for="email">Adres e-mail</label><input id="email" type="email" maxlength="150"></div>
 <div><label for="accept_min">Mogę przyjąć – minimum osób</label><input id="accept_min" type="number" min="0" step="1" placeholder="np. 1"></div>
 <div><label for="accept_max">Mogę przyjąć – maksimum osób</label><input id="accept_max" type="number" min="0" step="1" placeholder="np. 4"></div>
-<div><label for="lunch_dec_26">Mogę przyjąć wolontariuszy od 26 grudnia</label><select id="lunch_dec_26"><option value="">Nie określono</option><option value="Tak">Tak</option><option value="Nie">Nie</option></select></div>
+<div><label for="lunch_dec_26">Mogę przyjąć wolontariuszy od 26 grudnia *</label><select id="lunch_dec_26" required><option value="" disabled selected>Wybierz odpowiedź</option><option value="Tak">Tak</option><option value="Nie">Nie</option></select></div>
 <div><label for="lunch_jan_1">Mogę przyjąć na obiad 1 stycznia</label><input id="lunch_jan_1" type="number" min="0" step="1" placeholder="np. 0, 2 lub 3"></div>
 <div><label for="gender">Płeć</label><select id="gender"><option value="Nie zaznaczono">Nie zaznaczono</option><option value="Mężczyźni">Mężczyźni</option><option value="Kobiety">Kobiety</option></select></div>
 <div class="full"><label for="notes">Uwagi</label><textarea id="notes" maxlength="3000"></textarea></div>
@@ -212,6 +212,8 @@ class Handler(BaseHTTPRequestHandler):
     def save(self,ident=None):
         d=self.body();name=str(d.get("full_name","")).strip()
         if not name:return self.json({"error":"Imię i nazwisko są wymagane."},400)
+        if str(d.get("lunch_dec_26","")).strip() not in ("Tak","Nie"):
+            return self.json({"error":"Wybierz Tak lub Nie dla przyjmowania wolontariuszy od 26 grudnia."},400)
         lunch_jan_1=str(d.get("lunch_jan_1","")).strip()
         if lunch_jan_1 and (not lunch_jan_1.isdigit() or int(lunch_jan_1)<0):
             return self.json({"error":"Podaj liczbę obiadów na 1 stycznia: 0 lub większą liczbę całkowitą."},400)

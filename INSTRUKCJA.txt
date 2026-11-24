@@ -16,13 +16,15 @@ Pola formularza:
 - Telefon, adres e-mail
 - Mogę przyjąć – minimum osób
 - Mogę przyjąć – maksimum osób
-- Mogę przyjąć wolontariuszy od 26 grudnia
+- Mogę przyjąć wolontariuszy od 26 grudnia – wymagany wybór Tak lub Nie
 - Mogę przyjąć na obiad 1 stycznia (wpisz liczbę, np. 0, 2 lub 3)
 - Uwagi
 
 Plik bazy: kontakty.db (tworzy się automatycznie obok app.py).
 Aplikacja działa lokalnie i nie wymaga internetu ani dodatkowych pakietów.
 Eksport CSV można otworzyć w Excelu. Kopię bazy pobierzesz przyciskiem w aplikacji.
+Starsze wpisy bez odpowiedzi pozostają bez zmian, ale podczas ich edycji
+trzeba wybrać Tak lub Nie dla przyjmowania wolontariuszy.
 
 Jeśli masz poprzednią wersję aplikacji, zachowaj jej plik kontakty.db.
 Nową wersję app.py uruchom w tym samym folderze – program doda nowe pola
