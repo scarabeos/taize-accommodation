@@ -3,10 +3,11 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from pathlib import Path
-import sqlite3, json, csv, io, webbrowser, threading
+import sqlite3, json, csv, io, webbrowser, threading, shutil, datetime
 
 HERE = Path(__file__).resolve().parent
 DB = HERE / "kontakty.db"
+BACKUP_DIR = HERE / "backups"
 HOST, PORT = "127.0.0.1", 8765
 
 FIELDS = ["full_name","gender","address","postal_code","city","phone","email",
@@ -106,6 +107,16 @@ $('cancel').onclick=resetForm;
 async function deletePerson(id){if(!confirm('Czy na pewno usunąć ten rekord?'))return;try{await request('/api/people/'+id,{method:'DELETE'});await load();}catch(e){alert(e.message)}}
 let timer;$('search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(load,180)});$('filterGender').addEventListener('change',load);$('filterVolunteers').addEventListener('change',load);load();
 </script></body></html>"""
+
+def backup_database():
+    """Copy the existing database file to backups/ with a timestamped name."""
+    if not DB.exists():
+        return None
+    BACKUP_DIR.mkdir(exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = BACKUP_DIR / f"kontakty-backup-{stamp}.db"
+    shutil.copy2(DB, target)
+    return target
 
 def connect():
     c = sqlite3.connect(DB)
@@ -273,6 +284,8 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,fmt,*args):print("%s - %s"%(self.address_string(),fmt%args))
 
 if __name__=="__main__":
+    backup_path=backup_database()
+    if backup_path:print("Kopia zapasowa bazy zapisana jako:",backup_path)
     connect().close();url=f"http://{HOST}:{PORT}"
     print("Lokalna baza kontaktow dziala pod adresem:",url)
     print("Aby zakonczyc, zamknij to okno lub nacisnij Ctrl+C.")

@@ -23,6 +23,8 @@ Pola formularza:
 Plik bazy: kontakty.db (tworzy się automatycznie obok app.py).
 Aplikacja działa lokalnie i nie wymaga internetu ani dodatkowych pakietów.
 Eksport CSV można otworzyć w Excelu. Kopię bazy pobierzesz przyciskiem w aplikacji.
+Przy każdym uruchomieniu aplikacji automatycznie tworzona jest też kopia
+bezpieczeństwa bazy w folderze "backups" (plik kontakty-backup-RRRRMMDD-GGMMSS.db).
 Starsze wpisy bez odpowiedzi pozostają bez zmian, ale podczas ich edycji
 trzeba wybrać Tak lub Nie dla przyjmowania wolontariuszy.
 
