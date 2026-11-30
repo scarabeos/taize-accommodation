@@ -120,7 +120,8 @@ function render(){
  $('rows').innerHTML=people.map(p=>`<tr class="${p.checked?'checked':''}">
  <td><strong>${esc(p.full_name)}</strong></td><td>${esc(p.address)}</td><td>${esc(p.postal_code)}</td><td>${esc(p.city)}</td>
  <td>${esc(p.phone)}</td><td>${esc(p.email)}</td><td>${esc(p.accept_min)}</td><td>${esc(p.accept_max)}</td>
- <td>${esc(p.lunch_dec_26)}</td><td>${esc(p.lunch_jan_1)}</td><td>${esc(p.gender)}</td><td>${esc(p.notes)}</td>
+ <td>${esc(p.lunch_dec_26)}</td><td>${esc(p.lunch_jan_1)}</td><td>${esc(p.gender)}</td>
+ <td style="white-space:pre-wrap">${esc(p.notes)}${p.call_notes?`${p.notes?'\n\n':''}<em>Notatki z rozmowy telefonicznej:</em>\n${esc(p.call_notes)}`:''}</td>
  <td><input type="checkbox" aria-label="Oznacz ${esc(p.full_name)} jako sprawdzone" ${p.checked?'checked':''} onchange="setChecked(${p.id},this.checked)"></td>
  <td><button class="linklike" onclick="openChecklist(${p.id})">Kontakt</button></td>
  <td><button class="secondary small" onclick="editPerson(${p.id})">Edytuj</button> <button class="danger small" onclick="deletePerson(${p.id})">Usuń</button></td></tr>`).join('');
