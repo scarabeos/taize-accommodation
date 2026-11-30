@@ -13,6 +13,8 @@ HOST, PORT = "127.0.0.1", 8765
 FIELDS = ["full_name","gender","address","postal_code","city","phone","email",
           "accept_min","accept_max","lunch_dec_26","lunch_jan_1","notes"]
 GENDER_OPTIONS = ("Mężczyźni", "Kobiety", "Nie zaznaczono")
+# Single free-text field capturing notes from the follow-up phone call with each host.
+CALL_FIELD = "call_notes"
 
 HTML = r"""<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -39,6 +41,12 @@ button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-we
 tr.checked{background:#f0f9f4}
 .muted{color:#667085}.empty{text-align:center;padding:28px;color:#667085}.notice{font-size:12px;color:#667085;margin-top:12px;line-height:1.5}
 #status{margin-left:4px;color:#167647;font-size:13px}
+.modal-overlay{position:fixed;inset:0;background:#202938b3;display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.modal-overlay[hidden]{display:none}
+.linklike{background:none;border:0;padding:0;color:#2457d6;font:inherit;font-weight:650;cursor:pointer;text-decoration:underline}
+.modal{max-width:640px;width:100%;max-height:85vh;overflow:auto}
+.field{margin-bottom:13px}
+#checklistQuestions{padding-left:20px;color:#344054;font-size:13px;line-height:1.5}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{width:90%;margin:20px auto;padding:0 12px}h1{font-size:23px}}
 @media(max-width:650px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.stats{grid-template-columns:1fr}}
@@ -74,8 +82,15 @@ tr.checked{background:#f0f9f4}
 <select id="filterVolunteers" aria-label="Filtruj po przyjmowaniu wolontariuszy"><option value="">Wolontariusze: wszystkie</option><option value="Tak">Wolontariusze: Tak</option><option value="Nie">Wolontariusze: Nie</option><option value="__empty">Wolontariusze: nie określono</option></select>
 <a class="button secondary" href="/export.csv">Eksportuj CSV (Excel)</a><span class="muted" id="count"></span></div>
 <div class="tablewrap"><table><thead><tr>
-<th>Imię i nazwisko</th><th>Adres, ulica i numer</th><th>Kod</th><th>Miasto</th><th>Telefon</th><th>E-mail</th><th>Min.</th><th>Maks.</th><th>Wolontariusze 26.12</th><th>Obiad 1.01</th><th>Płeć</th><th>Uwagi</th><th>Sprawdzone</th><th>Akcje</th>
+<th>Imię i nazwisko</th><th>Adres, ulica i numer</th><th>Kod</th><th>Miasto</th><th>Telefon</th><th>E-mail</th><th>Min.</th><th>Maks.</th><th>Wolontariusze 26.12</th><th>Obiad 1.01</th><th>Płeć</th><th>Uwagi</th><th>Sprawdzone</th><th>Kontakt</th><th>Akcje</th>
 </tr></thead><tbody id="rows"></tbody></table></div><div class="empty" id="empty" hidden>Brak zapisanych osób.</div></section>
+<div class="modal-overlay" id="checklistOverlay" hidden>
+<div class="panel modal"><h2>Checklist kontaktu telefonicznego – <span id="checklistName"></span></h2>
+<ol id="checklistQuestions" class="field"></ol>
+<form id="checklistForm"><input type="hidden" id="checklistId">
+<div class="field"><label for="call_notes">Notatki z rozmowy</label><textarea id="call_notes" style="min-height:160px"></textarea></div>
+<div class="actions"><button class="primary" type="submit">Zapisz</button><button class="secondary" type="button" id="checklistCancel">Zamknij</button><span id="checklistStatus"></span></div>
+</form></div></div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -92,6 +107,7 @@ function render(){
  <td>${esc(p.phone)}</td><td>${esc(p.email)}</td><td>${esc(p.accept_min)}</td><td>${esc(p.accept_max)}</td>
  <td>${esc(p.lunch_dec_26)}</td><td>${esc(p.lunch_jan_1)}</td><td>${esc(p.gender)}</td><td>${esc(p.notes)}</td>
  <td><input type="checkbox" aria-label="Oznacz ${esc(p.full_name)} jako sprawdzone" ${p.checked?'checked':''} onchange="setChecked(${p.id},this.checked)"></td>
+ <td><button class="linklike" onclick="openChecklist(${p.id})">Kontakt</button></td>
  <td><button class="secondary small" onclick="editPerson(${p.id})">Edytuj</button> <button class="danger small" onclick="deletePerson(${p.id})">Usuń</button></td></tr>`).join('');
 }
 $('personForm').addEventListener('submit',async e=>{
@@ -101,6 +117,33 @@ $('personForm').addEventListener('submit',async e=>{
  }catch(err){alert(err.message)}
 });
 function editPerson(id){const p=people.find(x=>x.id===id);if(!p)return;$('id').value=id;fields.forEach(f=>$(f).value=p[f]??'');$('formTitle').textContent='Edytuj wpis';$('cancel').hidden=false;window.scrollTo({top:0,behavior:'smooth'});}
+const callQuestions=[
+ 'Zapytaj, czy są jakieś zmiany względem tego, co wypełnili w ulotce.',
+ 'Czy mają w domu zwierzęta lub inne szczególne okoliczności, o których warto wiedzieć?',
+ 'Czy mogą przyjąć mężczyzn, kobiety, czy obie płcie (ewentualnie jakaś preferencja)?',
+ 'Potwierdź liczbę osób na obiad 1 stycznia (było to trochę niejasne – czy osoby mieszkające u nich też się wliczają).',
+ 'Zapytaj, czy istnieje możliwość przyjęcia już od 26 grudnia.',
+ 'Poinformuj ich o godzinie i dacie spotkania dla rodzin przyjmujących w parafii. (12 grudnia godzina 10.00)',
+ 'Zapytaj ich o godzinę 28-go, o której pielgrzymi mogą przyjść do ich domu.'
+];
+$('checklistQuestions').innerHTML=callQuestions.map(q=>`<li>${esc(q)}</li>`).join('');
+function openChecklist(id){
+ const p=people.find(x=>x.id===id);if(!p)return;
+ $('checklistId').value=id;$('checklistName').textContent=p.full_name;
+ $('call_notes').value=p.call_notes??'';
+ $('checklistStatus').textContent='';$('checklistOverlay').hidden=false;
+}
+function closeChecklist(){$('checklistOverlay').hidden=true;}
+$('checklistCancel').onclick=closeChecklist;
+$('checklistOverlay').addEventListener('click',e=>{if(e.target===$('checklistOverlay'))closeChecklist();});
+$('checklistForm').addEventListener('submit',async e=>{
+ e.preventDefault();const id=$('checklistId').value;const data={call_notes:$('call_notes').value.trim()};
+ try{
+  await request('/api/people/'+id+'/checklist',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const p=people.find(x=>x.id===Number(id));if(p)Object.assign(p,data);
+  $('checklistStatus').textContent='Zapisano.';setTimeout(closeChecklist,500);
+ }catch(err){alert(err.message)}
+});
 async function setChecked(id,checked){try{await request('/api/people/'+id+'/checked',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({checked})});const p=people.find(x=>x.id===id);if(p)p.checked=checked;render();}catch(e){alert(e.message);await load();}}
 function resetForm(){$('personForm').reset();$('id').value='';$('formTitle').textContent='Dodaj osobę / gospodarstwo';$('cancel').hidden=true;}
 $('cancel').onclick=resetForm;
@@ -135,7 +178,7 @@ def connect():
     if "checked" not in existing:
         c.execute("ALTER TABLE people ADD COLUMN checked INTEGER NOT NULL DEFAULT 0")
     existing = {r[1] for r in c.execute("PRAGMA table_info(people)")}
-    for name in FIELDS:
+    for name in FIELDS + [CALL_FIELD]:
         if name not in existing:
             default = "'Nie zaznaczono'" if name == "gender" else "''"
             c.execute(f"ALTER TABLE people ADD COLUMN {name} TEXT NOT NULL DEFAULT {default}")
@@ -248,15 +291,25 @@ class Handler(BaseHTTPRequestHandler):
             if not cur.rowcount:return self.json({"error":"Nie znaleziono rekordu."},404)
             return self.json({"ok":True})
         finally:c.close()
+    def save_checklist(self,ident):
+        notes=str(self.body().get(CALL_FIELD,"")).strip()
+        c=connect()
+        try:
+            cur=c.execute(f"UPDATE people SET {CALL_FIELD}=? WHERE id=?",(notes,ident));c.commit()
+            if not cur.rowcount:return self.json({"error":"Nie znaleziono rekordu."},404)
+            return self.json({"ok":True})
+        finally:c.close()
     def do_POST(self):
         if urlparse(self.path).path!="/api/people":return self.json({"error":"Nie znaleziono."},404)
         try:return self.save()
         except Exception as e:return self.json({"error":str(e)},400)
     def do_PUT(self):
         try:
-            prefix="/api/people/";path=urlparse(self.path).path
+            prefix="/api/people/";suffix="/checklist";path=urlparse(self.path).path
             if not path.startswith(prefix):return self.json({"error":"Nie znaleziono."},404)
-            return self.save(int(path[len(prefix):]))
+            rest=path[len(prefix):]
+            if rest.endswith(suffix):return self.save_checklist(int(rest[:-len(suffix)]))
+            return self.save(int(rest))
         except Exception as e:return self.json({"error":str(e)},400)
     def do_PATCH(self):
         try:
