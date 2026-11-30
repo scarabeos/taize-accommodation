@@ -21,7 +21,7 @@ HTML = r"""<!doctype html>
 <title>Taize baza kontaktów</title>
 <style>
 :root{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#202938;background:#f3f5f8}
-*{box-sizing:border-box}body{margin:0;overflow-x:hidden}.wrap{width:80%;max-width:none;margin:24px auto;padding:0 24px}
+*{box-sizing:border-box}body{margin:0;overflow-x:hidden}.wrap{width:98%;max-width:none;margin:24px auto;padding:0 16px}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 h1{font-size:27px;margin:0}.sub{color:#667085;margin-top:5px}
 .panel{background:white;border:1px solid #e3e7ee;border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:0 3px 14px #172b4d0a}
@@ -37,7 +37,7 @@ button,.button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-we
 .stat{background:white;border:1px solid #e3e7ee;border-radius:14px;padding:16px 20px;box-shadow:0 3px 14px #172b4d0a}
 .stat-label{color:#667085;font-size:13px}.stat-value{display:block;color:#202938;font-size:25px;font-weight:700;margin-top:3px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.toolbar input{max-width:390px}.toolbar select{width:auto;min-width:160px;max-width:100%;border:1px solid #cfd5df;border-radius:8px;padding:10px 11px;font:inherit;background:white}
-.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:1050px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f4;font-size:13px;vertical-align:top}th{color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:1050px}th,td{text-align:left;padding:11px 7px;border-bottom:1px solid #edf0f4;font-size:13px;vertical-align:top}th{color:#667085;font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 tr.checked{background:#f0f9f4}
 .muted{color:#667085}.empty{text-align:center;padding:28px;color:#667085}.notice{font-size:12px;color:#667085;margin-top:12px;line-height:1.5}
 #status{margin-left:4px;color:#167647;font-size:13px}
