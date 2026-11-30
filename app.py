@@ -45,6 +45,7 @@ tr.checked{background:#f0f9f4}
 .modal-overlay[hidden]{display:none}
 .linklike{background:none;border:0;padding:0;color:#2457d6;font:inherit;font-weight:650;cursor:pointer;text-decoration:underline}
 .modal{max-width:640px;width:100%;max-height:85vh;overflow:auto}
+.modal-wide{max-width:760px}
 .field{margin-bottom:13px}
 #checklistQuestions{padding-left:20px;color:#344054;font-size:13px;line-height:1.5}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{width:90%;margin:20px auto;padding:0 12px}h1{font-size:23px}}
@@ -85,10 +86,24 @@ tr.checked{background:#f0f9f4}
 <th>Imię i nazwisko</th><th>Adres, ulica i numer</th><th>Kod</th><th>Miasto</th><th>Telefon</th><th>E-mail</th><th>Min.</th><th>Maks.</th><th>Wolontariusze 26.12</th><th>Obiad 1.01</th><th>Płeć</th><th>Uwagi</th><th>Sprawdzone</th><th>Kontakt</th><th>Akcje</th>
 </tr></thead><tbody id="rows"></tbody></table></div><div class="empty" id="empty" hidden>Brak zapisanych osób.</div></section>
 <div class="modal-overlay" id="checklistOverlay" hidden>
-<div class="panel modal"><h2>Checklist kontaktu telefonicznego – <span id="checklistName"></span></h2>
+<div class="panel modal modal-wide"><h2>Kontakt telefoniczny – weryfikacja danych – <span id="checklistName"></span></h2>
 <ol id="checklistQuestions" class="field"></ol>
 <form id="checklistForm"><input type="hidden" id="checklistId">
-<div class="field"><label for="call_notes">Notatki z rozmowy</label><textarea id="call_notes" style="min-height:160px"></textarea></div>
+<div class="grid">
+<div class="full"><label for="ck_full_name">Imię i nazwisko *</label><input id="ck_full_name" required maxlength="200"></div>
+<div class="full"><label for="ck_address">Adres, ulica i numer</label><input id="ck_address" maxlength="250"></div>
+<div><label for="ck_postal_code">Kod pocztowy</label><input id="ck_postal_code" maxlength="20"></div>
+<div><label for="ck_city">Miasto</label><input id="ck_city" maxlength="100"></div>
+<div><label for="ck_phone">Telefon</label><input id="ck_phone" type="tel" maxlength="40"></div>
+<div><label for="ck_email">Adres e-mail</label><input id="ck_email" type="email" maxlength="150"></div>
+<div><label for="ck_accept_min">Mogę przyjąć – minimum osób</label><input id="ck_accept_min" type="number" min="0" step="1"></div>
+<div><label for="ck_accept_max">Mogę przyjąć – maksimum osób</label><input id="ck_accept_max" type="number" min="0" step="1"></div>
+<div><label for="ck_lunch_dec_26">Mogę przyjąć wolontariuszy od 26 grudnia *</label><select id="ck_lunch_dec_26" required><option value="" disabled>Wybierz odpowiedź</option><option value="Tak">Tak</option><option value="Nie">Nie</option></select></div>
+<div><label for="ck_lunch_jan_1">Mogę przyjąć na obiad 1 stycznia</label><input id="ck_lunch_jan_1" type="number" min="0" step="1"></div>
+<div><label for="ck_gender">Płeć</label><select id="ck_gender"><option value="Nie zaznaczono">Nie zaznaczono</option><option value="Mężczyźni">Mężczyźni</option><option value="Kobiety">Kobiety</option></select></div>
+<div class="full"><label for="ck_notes">Uwagi</label><textarea id="ck_notes" maxlength="3000"></textarea></div>
+</div>
+<div class="field"><label for="call_notes">Notatki z rozmowy telefonicznej</label><textarea id="call_notes" style="min-height:140px"></textarea></div>
 <div class="actions"><button class="primary" type="submit">Zapisz</button><button class="secondary" type="button" id="checklistCancel">Zamknij</button><span id="checklistStatus"></span></div>
 </form></div></div>
 </main>
@@ -130,6 +145,7 @@ $('checklistQuestions').innerHTML=callQuestions.map(q=>`<li>${esc(q)}</li>`).joi
 function openChecklist(id){
  const p=people.find(x=>x.id===id);if(!p)return;
  $('checklistId').value=id;$('checklistName').textContent=p.full_name;
+ fields.forEach(f=>{$('ck_'+f).value=p[f]??'';});
  $('call_notes').value=p.call_notes??'';
  $('checklistStatus').textContent='';$('checklistOverlay').hidden=false;
 }
@@ -137,11 +153,12 @@ function closeChecklist(){$('checklistOverlay').hidden=true;}
 $('checklistCancel').onclick=closeChecklist;
 $('checklistOverlay').addEventListener('click',e=>{if(e.target===$('checklistOverlay'))closeChecklist();});
 $('checklistForm').addEventListener('submit',async e=>{
- e.preventDefault();const id=$('checklistId').value;const data={call_notes:$('call_notes').value.trim()};
+ e.preventDefault();const id=$('checklistId').value;const data={};
+ fields.forEach(f=>data[f]=$('ck_'+f).value.trim());
+ data.call_notes=$('call_notes').value.trim();
  try{
-  await request('/api/people/'+id+'/checklist',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  const p=people.find(x=>x.id===Number(id));if(p)Object.assign(p,data);
-  $('checklistStatus').textContent='Zapisano.';setTimeout(closeChecklist,500);
+  await request('/api/people/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  $('checklistStatus').textContent='Zapisano.';await load();setTimeout(closeChecklist,500);
  }catch(err){alert(err.message)}
 });
 async function setChecked(id,checked){try{await request('/api/people/'+id+'/checked',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({checked})});const p=people.find(x=>x.id===id);if(p)p.checked=checked;render();}catch(e){alert(e.message);await load();}}
@@ -275,6 +292,10 @@ class Handler(BaseHTTPRequestHandler):
         if gender not in GENDER_OPTIONS:
             return self.json({"error":"Nieprawidłowa wartość pola Płeć."},400)
         vals=[name,gender]+[str(d.get(k,"")).strip() for k in FIELDS[2:]]
+        columns=list(FIELDS)
+        if ident is not None and CALL_FIELD in d:
+            columns=columns+[CALL_FIELD]
+            vals=vals+[str(d.get(CALL_FIELD,"")).strip()]
         c=connect()
         try:
             duplicate_query = "SELECT id FROM people WHERE lower(trim(full_name))=lower(?)"
@@ -285,17 +306,9 @@ class Handler(BaseHTTPRequestHandler):
             if c.execute(duplicate_query+" LIMIT 1", duplicate_params).fetchone():
                 return self.json({"error":f"Osoba „{name}” już istnieje w bazie."},409)
             if ident is None:
-                cur=c.execute("INSERT INTO people ("+",".join(FIELDS)+") VALUES ("+",".join("?" for _ in FIELDS)+")",vals)
+                cur=c.execute("INSERT INTO people ("+",".join(FIELDS)+") VALUES ("+",".join("?" for _ in FIELDS)+")",vals[:len(FIELDS)])
                 c.commit();return self.json({"id":cur.lastrowid},201)
-            cur=c.execute("UPDATE people SET "+",".join(k+"=?" for k in FIELDS)+" WHERE id=?",vals+[ident]);c.commit()
-            if not cur.rowcount:return self.json({"error":"Nie znaleziono rekordu."},404)
-            return self.json({"ok":True})
-        finally:c.close()
-    def save_checklist(self,ident):
-        notes=str(self.body().get(CALL_FIELD,"")).strip()
-        c=connect()
-        try:
-            cur=c.execute(f"UPDATE people SET {CALL_FIELD}=? WHERE id=?",(notes,ident));c.commit()
+            cur=c.execute("UPDATE people SET "+",".join(k+"=?" for k in columns)+" WHERE id=?",vals+[ident]);c.commit()
             if not cur.rowcount:return self.json({"error":"Nie znaleziono rekordu."},404)
             return self.json({"ok":True})
         finally:c.close()
@@ -305,11 +318,9 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:return self.json({"error":str(e)},400)
     def do_PUT(self):
         try:
-            prefix="/api/people/";suffix="/checklist";path=urlparse(self.path).path
+            prefix="/api/people/";path=urlparse(self.path).path
             if not path.startswith(prefix):return self.json({"error":"Nie znaleziono."},404)
-            rest=path[len(prefix):]
-            if rest.endswith(suffix):return self.save_checklist(int(rest[:-len(suffix)]))
-            return self.save(int(rest))
+            return self.save(int(path[len(prefix):]))
         except Exception as e:return self.json({"error":str(e)},400)
     def do_PATCH(self):
         try:
