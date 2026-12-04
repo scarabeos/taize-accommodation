@@ -55,7 +55,7 @@ tr.checked{background:#f0f9f4}
 <header><div><h1>Taize baza kontaktów</h1><div class="sub">Dane zapisywane w pliku SQLite na tym komputerze</div></div>
 <a class="button secondary" href="/backup">Pobierz kopię bazy</a></header>
 <section class="stats" aria-label="Statystyki">
-<div class="stat"><span class="stat-label">Liczba zapisanych osób / gospodarstw</span><strong class="stat-value" id="statPeople">0</strong></div>
+<div class="stat"><span class="stat-label">Liczba zapisanych rodzin / gospodarstw</span><strong class="stat-value" id="statPeople">0</strong></div>
 <div class="stat"><span class="stat-label">Suma maksymalnej liczby przyjmowanych osób</span><strong class="stat-value" id="statAcceptMax">0</strong></div>
 <div class="stat"><span class="stat-label">Liczba osób przyjmowanych przez gospodarstwa przyjmujące wolontariuszy 26.12</span><strong class="stat-value" id="statVolunteerPeople">0</strong></div>
 </section>
@@ -274,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
                         "Mogę przyjąć – min","Mogę przyjąć – max","Mogę przyjąć wolontariuszy od 26 grudnia",
                         "Mogę przyjąć na obiad 1 stycznia","Uwagi","Sprawdzone","Data dodania"])
             for r in rows:w.writerow(list(r))
-            return self.send_bytes(("\\ufeff"+out.getvalue()).encode("utf-8"),"text/csv; charset=utf-8",
+            return self.send_bytes((out.getvalue()).encode("utf-8"),"text/csv; charset=utf-8",
                 extra={"Content-Disposition":'attachment; filename="kontakty.csv"'})
         if path.path=="/backup":
             if not DB.exists():connect().close()
